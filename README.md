@@ -180,3 +180,9 @@ tests/Feature/        Tests por funcionalidad
 
 - El editor del menú (`resources/views/menus/create.blade.php`) concentra vista y JavaScript en un solo archivo grande. El próximo paso es separarlo en componentes.
 - Parte del historial de commits es anterior a la convención actual (`feat(...)`, `fix(...)`).
+
+---
+
+## 📄 Licencia
+
+El código es público para que se pueda leer, como muestra de trabajo, pero no es de uso libre: **todos los derechos reservados**. Ver [LICENSE](LICENSE).

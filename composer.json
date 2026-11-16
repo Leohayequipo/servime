@@ -1,10 +1,10 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "leohayequipo/servime",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "description": "Menús digitales con QR y un asistente con IA para restaurantes y bares.",
+    "keywords": ["laravel", "menu-digital", "qr", "chatbot", "openai", "gemini"],
+    "license": "proprietary",
     "require": {
         "php": "^8.2",
         "ext-exif": "*",
