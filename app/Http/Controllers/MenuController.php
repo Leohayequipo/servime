@@ -1195,6 +1195,46 @@ class MenuController extends Controller
         }
     }
 
+    /**
+     * Eliminar una categoría vacía. Sólo las que no tienen platos: borrar una con platos
+     * sería borrarlos a todos de un toque.
+     */
+    public function eliminarCategoria(Request $request, Comercio $comercio, Menu $menu)
+    {
+        $this->autorizarMenu($comercio, $menu);
+
+        $validated = $request->validate([
+            'categoria_index' => 'required|integer',
+        ]);
+
+        try {
+            $contenido = $this->getMenuContent($menu);
+            $index = $validated['categoria_index'];
+            $categoria = $contenido['categorias'][$index] ?? null;
+
+            if (! is_array($categoria) || Menu::esCategoriaDePromociones($categoria['nombre'] ?? '')) {
+                return response()->json(['error' => 'La carta cambió: recargá la pantalla y probá de nuevo.'], 400);
+            }
+
+            if (! empty($categoria['platos'])) {
+                return response()->json(['error' => 'Sólo se puede eliminar una categoría sin platos.'], 422);
+            }
+
+            unset($contenido['categorias'][$index]);
+            // El índice es la identidad de cada categoría en el editor: sin huecos.
+            $contenido['categorias'] = array_values($contenido['categorias']);
+
+            $this->saveMenuContent($menu, $contenido);
+
+            return response()->json(['success' => true, 'message' => 'Categoría eliminada']);
+
+        } catch (\Exception $e) {
+            \Log::error('Error al eliminar categoría: '.$e->getMessage());
+
+            return response()->json(['error' => 'Error al eliminar la categoría.'], 500);
+        }
+    }
+
     /** Si las dos listas tienen los mismos índices, cada uno una sola vez, en cualquier orden. */
     private function mismosElementos(array $a, array $b): bool
     {

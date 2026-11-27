@@ -155,10 +155,13 @@ TXT;
                     throw new \Exception('JSON inválido antes de guardar: '.json_last_error_msg());
                 }
 
-                // Los precios se guardan limpios, venga de Gemini o de OpenAI: la IA los
-                // copia como están impresos ("$8000.-", "$13MIL.-").
+                // Venga de Gemini o de OpenAI: precios con el formato único (la IA los copia
+                // como están impresos, "$8000.-") y sin categorías que quedaron sin platos.
                 if (is_array($jsonValidacion) && isset($jsonValidacion['categorias'])) {
-                    $gptResponse = json_encode(Precio::formatearMenu($jsonValidacion), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+                    $gptResponse = json_encode(
+                        Menu::sinCategoriasVacias(Precio::formatearMenu($jsonValidacion)),
+                        JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT
+                    );
                 }
 
                 // 4. Actualizar con la respuesta de GPT (ya procesada)

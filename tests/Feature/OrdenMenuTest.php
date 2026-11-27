@@ -114,6 +114,51 @@ class OrdenMenuTest extends TestCase
         );
     }
 
+    private function eliminarCategoria(int $index, ?User $user = null)
+    {
+        return $this->actingAs($user ?? $this->dueno)->deleteJson(
+            route('menus.eliminar.categoria', [$this->comercio, $this->menu]),
+            ['categoria_index' => $index]
+        );
+    }
+
+    public function test_elimina_una_categoria_vacia(): void
+    {
+        $this->eliminarCategoria(2)->assertOk();
+
+        $this->assertSame(
+            ['Helados', 'Promociones del Día', 'Cafetería'],
+            array_column($this->categorias(), 'nombre')
+        );
+    }
+
+    public function test_no_elimina_una_categoria_con_platos_ni_la_de_promos(): void
+    {
+        $this->eliminarCategoria(0)->assertStatus(422);
+        $this->eliminarCategoria(1)->assertStatus(400);
+        $this->eliminarCategoria(9)->assertStatus(400);
+
+        $this->assertCount(4, $this->categorias());
+    }
+
+    public function test_otro_comercio_no_puede_eliminar_categorias(): void
+    {
+        $this->eliminarCategoria(2, User::factory()->create())->assertForbidden();
+
+        $this->assertCount(4, $this->categorias());
+    }
+
+    public function test_al_procesar_se_descartan_las_categorias_vacias(): void
+    {
+        $menu = Menu::sinCategoriasVacias(['categorias' => [
+            ['nombre' => 'Tartas', 'platos' => []],
+            ['nombre' => 'Helados', 'platos' => [['nombre' => 'Casatta']]],
+            ['nombre' => 'Burgers'],
+        ]]);
+
+        $this->assertSame(['Helados'], array_column($menu['categorias'], 'nombre'));
+    }
+
     public function test_un_orden_con_platos_repetidos_no_duplica_ni_borra(): void
     {
         $this->moverPlatos([2, 2, 1])->assertStatus(400);

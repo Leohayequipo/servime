@@ -103,6 +103,24 @@ class Menu extends Model
     }
 
     /**
+     * Saca las categorías sin platos: títulos de la carta a los que la IA no les asignó
+     * nada. La carta y el chat muestran sólo categorías con platos.
+     */
+    public static function sinCategoriasVacias(array $contenido): array
+    {
+        if (! is_array($contenido['categorias'] ?? null)) {
+            return $contenido;
+        }
+
+        $contenido['categorias'] = array_values(array_filter(
+            $contenido['categorias'],
+            fn ($c) => is_array($c) && ! empty($c['platos'])
+        ));
+
+        return $contenido;
+    }
+
+    /**
      * Los platos del menú ya procesado, aplanados y sin sus categorías.
      *
      * Devuelve vacío si el JSON no se puede leer: esto alimenta avisos y contadores, y

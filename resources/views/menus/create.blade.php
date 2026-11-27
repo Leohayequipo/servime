@@ -490,6 +490,15 @@
                                                 <span class="hidden sm:inline text-xs px-2 py-0.5 rounded-full border border-accent-gray text-text-secondary flex-shrink-0"
                                                       data-sin-foto-cat="{{ $categoriaIndex }}" @unless($sinFotoCat) style="display:none" @endunless>{{ $sinFotoCat }} sin foto</span>
                                             </button>
+                                            {{-- Sólo las vacías: una con platos se vacía primero, plato por plato. --}}
+                                            @if(count($platosCat) === 0)
+                                                <button type="button"
+                                                        onclick="eliminarCategoria({{ $categoriaIndex }}, @js($categoria['nombre'] ?? 'esta categoría'))"
+                                                        class="flex-shrink-0 inline-flex items-center justify-center w-10 mr-2 sm:mr-3 my-2 text-text-secondary hover:text-danger hover:bg-danger/10 rounded-lg transition-colors"
+                                                        title="Eliminar categoría">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                                </button>
+                                            @endif
                                             </div>
 
                                             <div class="editor-categoria-cuerpo hidden border-t border-accent-gray">
@@ -5266,6 +5275,39 @@
                 } catch (error) {
                     console.error('Error al eliminar plato:', error);
                     showError('Error al eliminar el producto: ' + (error.message || 'Error desconocido'));
+                }
+            });
+        }
+
+        // Eliminar una categoría vacía (el botón sólo aparece en las que no tienen platos).
+        function eliminarCategoria(categoriaIndex, nombre) {
+            showConfirm(`¿Eliminar la categoría "${nombre}"?`, async function(confirmed) {
+                if (!confirmed) return;
+
+                try {
+                    const formData = new FormData();
+                    formData.append('categoria_index', categoriaIndex);
+                    formData.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+                    formData.append('_method', 'DELETE');
+
+                    const response = await fetch(`{{ route('menus.eliminar.categoria', ['comercio' => $comercio->slug, 'menu' => $menu->id ?? '0']) }}`, {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                    });
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok || !data.success) {
+                        throw new Error(data.error || `Error HTTP ${response.status}`);
+                    }
+
+                    // Los índices de las de abajo corren uno: la abierta se olvida.
+                    try { localStorage.removeItem('servime_editor_categoria_{{ $menu?->id }}'); } catch (e) {}
+                    showSuccessMessage('Categoría eliminada');
+                    setTimeout(() => window.location.reload(), 700);
+                } catch (error) {
+                    console.error('Error al eliminar categoría:', error);
+                    showError('No se pudo eliminar la categoría: ' + (error.message || 'Error desconocido'));
                 }
             });
         }
