@@ -7,9 +7,9 @@ use App\Support\Precio;
 use Illuminate\Console\Command;
 
 /**
- * Los menús procesados antes de `Precio::limpiar()` guardaron los precios como estaban
- * impresos ("$8000.-", "$13MIL.-", "$" solo). Los nuevos ya entran limpios; esto arregla
- * los que ya estaban.
+ * Pasa los precios de los menús ya cargados al formato único de `Precio::formatear()`
+ * ("$8000.-", "$13MIL.-" o "$5.700,00" → "$8.000", "$13.000", "$5.700"). Los menús nuevos
+ * ya entran así.
  */
 class LimpiarPreciosMenus extends Command
 {
@@ -17,7 +17,7 @@ class LimpiarPreciosMenus extends Command
                             {menu? : Id de un menú. Sin id, revisa todos}
                             {--guardar : Guarda los cambios. Sin esto sólo muestra qué cambiaría}';
 
-    protected $description = 'Limpia los precios copiados de la carta impresa ("$8000.-", "$13MIL.-", "$" sin número).';
+    protected $description = 'Pasa los precios de los menús al formato único ("$8000.-" o "$13MIL.-" → "$8.000", "$13.000").';
 
     public function handle(): int
     {
@@ -38,7 +38,7 @@ class LimpiarPreciosMenus extends Command
                 continue;
             }
 
-            $limpio = Precio::limpiarMenu($contenido);
+            $limpio = Precio::formatearMenu($contenido);
             $filas = $this->diferencias($contenido, $limpio);
 
             if ($filas === []) {

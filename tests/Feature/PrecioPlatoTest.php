@@ -10,11 +10,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * El campo de precio del panel multiplicaba los precios por cien.
- *
- * Mostraba "$5.700,00" como `570000` —le sacaba la coma y los centavos quedaban pegados— y
- * al perder el foco guardaba eso mismo. Bastaba pasar por el campo, sin escribir nada, para
- * que un desayuno de $9.800 pasara a $980.000 en el menú que ve el cliente.
+ * Los precios del menú se guardan con un formato único: "$3.500", y "$3.500,50" si hay
+ * centavos. El editor los muestra así y al tocarlos se escriben sólo números.
  */
 class PrecioPlatoTest extends TestCase
 {
@@ -44,46 +41,68 @@ class PrecioPlatoTest extends TestCase
         return json_decode($menu->fresh()->contexto_gpt, true)['categorias'][0]['platos'][0]['precio'];
     }
 
-    public function test_el_input_muestra_el_precio_sin_romperlo(): void
+    public function test_todos_los_precios_numericos_quedan_con_el_mismo_formato(): void
     {
-        // Este era el bug de raíz: "$5.700,00" se mostraba como "570000".
-        $this->assertSame('5.700,00', Precio::paraEditar('$5.700,00'));
-        $this->assertSame('4.500', Precio::paraEditar('$4.500'));
+        $casos = [
+            '4500' => '$4.500',
+            '$4.500' => '$4.500',
+            '$4500' => '$4.500',
+            '$ 4.500' => '$4.500',
+            '$5.700,00' => '$5.700',
+            '5.700,50' => '$5.700,50',
+            '51000,00' => '$51.000',
+            '$29,000.00' => '$29.000',
+            '$12.50' => '$12,50',
+            '$8000.-' => '$8.000',
+            '$13MIL.-' => '$13.000',
+            '$950' => '$950',
+            '$' => '',
+            '' => '',
+            // Lo que no es sólo un número queda como vino.
+            '2x1' => '2x1',
+            'consultar' => 'consultar',
+            'Precio no especificado' => 'Precio no especificado',
+            '$3000 / $4500' => '$3000 / $4500',
+        ];
+
+        foreach ($casos as $entrada => $esperado) {
+            $this->assertSame($esperado, Precio::formatear($entrada), "formatear $entrada");
+        }
+    }
+
+    public function test_el_editor_guarda_lo_escrito_con_el_formato_unico(): void
+    {
+        $user = User::factory()->create();
+        $comercio = Comercio::factory()->for($user)->create();
+        $menu = $this->menu($comercio);
+
+        $this->guardar($user, $comercio, $menu, '9800')
+            ->assertOk()
+            ->assertJson(['precio' => '$9.800']);
+        $this->assertSame('$9.800', $this->precioGuardado($menu));
+
+        $this->guardar($user, $comercio, $menu, '9800,50')->assertOk();
+        $this->assertSame('$9.800,50', $this->precioGuardado($menu));
+
+        $this->guardar($user, $comercio, $menu, '')->assertOk();
+        $this->assertSame('', $this->precioGuardado($menu));
+    }
+
+    public function test_el_campo_del_editor_muestra_el_precio_con_formato(): void
+    {
+        $this->assertSame('5.700', Precio::paraEditar('$5.700,00'));
+        $this->assertSame('13.000', Precio::paraEditar('$13MIL.-'));
+        $this->assertSame('3.500,50', Precio::paraEditar('$3.500,50'));
         $this->assertSame('2x1', Precio::paraEditar('2x1'));
     }
 
-    public function test_tocar_el_campo_sin_escribir_no_cambia_el_precio(): void
+    public function test_editar_el_mismo_precio_muchas_veces_no_lo_corre(): void
     {
-        $user = User::factory()->create();
-        $comercio = Comercio::factory()->for($user)->create();
-        $menu = $this->menu($comercio);
-
-        // Lo que manda el navegador al perder el foco es lo que el input está mostrando.
-        $this->guardar($user, $comercio, $menu, Precio::paraEditar('$5.700,00'))->assertOk();
-
-        $this->assertSame('$5.700,00', $this->precioGuardado($menu));
-    }
-
-    public function test_un_numero_pelado_se_formatea(): void
-    {
-        $user = User::factory()->create();
-        $comercio = Comercio::factory()->for($user)->create();
-        $menu = $this->menu($comercio);
-
-        $this->guardar($user, $comercio, $menu, '9800')->assertOk();
-
-        $this->assertSame('$9.800', $this->precioGuardado($menu));
-    }
-
-    public function test_respeta_lo_que_escribio_el_comercio(): void
-    {
-        // Entran menús de cualquier país: no podemos adivinar si el punto es miles o decimal,
-        // así que cuando hay separadores se respeta la decisión de quien lo escribió.
-        $this->assertSame('$12.50', Precio::formatear('12.50'));
-        $this->assertSame('$5.700,00', Precio::formatear('5.700,00'));
-        $this->assertSame('2x1', Precio::formatear('2x1'));
-        $this->assertSame('consultar', Precio::formatear('consultar'));
-        $this->assertSame('', Precio::formatear(''));
+        // Mostrar -> tocar (el campo saca los puntos) -> guardar tiene que volver al mismo.
+        foreach (['$4.500', '$3.500,50', '$950', '$1.250.000'] as $precio) {
+            $escrito = str_replace('.', '', Precio::paraEditar($precio));
+            $this->assertSame($precio, Precio::formatear($escrito), "el precio $precio no es estable");
+        }
     }
 
     public function test_limpia_lo_que_la_ia_copia_de_la_carta_impresa(): void
@@ -98,9 +117,7 @@ class PrecioPlatoTest extends TestCase
             '$.-' => '',
             // Lo que no tiene ninguna de esas mañas vuelve igual.
             '$5.700,00' => '$5.700,00',
-            '$12.50' => '$12.50',
             '2x1' => '2x1',
-            'consultar' => 'consultar',
             'Precio no especificado' => 'Precio no especificado',
         ];
 
@@ -109,19 +126,19 @@ class PrecioPlatoTest extends TestCase
         }
     }
 
-    public function test_limpia_todos_los_platos_de_un_menu(): void
+    public function test_formatea_todos_los_platos_de_un_menu(): void
     {
-        $menu = Precio::limpiarMenu(['categorias' => [
+        $menu = Precio::formatearMenu(['categorias' => [
             ['nombre' => 'Whiskys', 'platos' => [['nombre' => 'J&B', 'precio' => '$13MIL.-']]],
             ['nombre' => 'Tartas', 'platos' => []],
             ['nombre' => 'Helados', 'platos' => [['nombre' => 'Casatta']]],
         ]]);
 
-        $this->assertSame('$13000', $menu['categorias'][0]['platos'][0]['precio']);
+        $this->assertSame('$13.000', $menu['categorias'][0]['platos'][0]['precio']);
         $this->assertSame(['nombre' => 'Casatta'], $menu['categorias'][2]['platos'][0]);
     }
 
-    public function test_el_comando_limpia_los_menus_viejos_solo_si_se_le_pide(): void
+    public function test_el_comando_formatea_los_menus_viejos_solo_si_se_le_pide(): void
     {
         $comercio = Comercio::factory()->create();
         $menu = Menu::factory()->for($comercio)->activo()->create([
@@ -131,6 +148,7 @@ class PrecioPlatoTest extends TestCase
                     ['nombre' => 'J&B', 'precio' => '$13MIL.-'],
                     ['nombre' => 'Cointreau', 'precio' => '$'],
                     ['nombre' => 'Tostadas', 'precio' => '$5.700,00'],
+                    ['nombre' => 'Promo', 'precio' => '2x1'],
                 ],
             ]]]),
         ]);
@@ -138,26 +156,18 @@ class PrecioPlatoTest extends TestCase
 
         // Sin --guardar sólo muestra.
         $this->artisan('menus:limpiar-precios', ['menu' => $menu->id])->assertSuccessful();
-        $this->assertSame(['$13MIL.-', '$', '$5.700,00'], $precios());
+        $this->assertSame(['$13MIL.-', '$', '$5.700,00', '2x1'], $precios());
 
         $this->artisan('menus:limpiar-precios', ['menu' => $menu->id, '--guardar' => true])->assertSuccessful();
-        $this->assertSame(['$13000', '', '$5.700,00'], $precios());
+        $this->assertSame(['$13.000', '', '$5.700', '2x1'], $precios());
     }
 
-    public function test_el_input_de_un_precio_en_miles_no_pierde_los_miles(): void
+    public function test_a_centavos_lee_cualquier_formato(): void
     {
-        // El input sólo admite números: "13MIL" se muestra como "13000".
-        $this->assertSame('13000', Precio::paraEditar('$13MIL.-'));
-        $this->assertSame('8000', Precio::paraEditar('$8000.-'));
-    }
-
-    public function test_editar_el_mismo_precio_muchas_veces_no_lo_corre(): void
-    {
-        // El ciclo mostrar -> guardar -> mostrar tiene que ser estable: si cada vuelta le
-        // agregara o sacara algo, el precio se iría corriendo con cada edición.
-        foreach (['$4.500', '$5.700,00', '$12.50', '2x1'] as $precio) {
-            $vuelta = Precio::formatear(Precio::paraEditar($precio));
-            $this->assertSame($precio, $vuelta, "el precio $precio no es estable");
-        }
+        $this->assertSame(1300000, Precio::aCentavos('$13MIL.-'));
+        $this->assertSame(570000, Precio::aCentavos('$5.700,00'));
+        $this->assertSame(380000, Precio::aCentavos('$3.800 c/u'));
+        $this->assertNull(Precio::aCentavos('consultar'));
+        $this->assertNull(Precio::aCentavos('$'));
     }
 }

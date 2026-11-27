@@ -473,20 +473,10 @@
                                         @endphp
                                         <div class="editor-categoria border border-accent-gray rounded-xl overflow-hidden bg-secondary-dark" data-categoria-editor="{{ $categoriaIndex }}">
                                             <div class="flex items-stretch">
-                                            {{-- Mover la categoría: se arrastra del agarre, o de a un lugar con las flechas. --}}
-                                            <div class="flex items-center flex-shrink-0 pl-2 sm:pl-3">
-                                                <span class="categoria-agarre inline-flex items-center justify-center w-7 h-10 text-text-secondary hover:text-accent-deep cursor-grab active:cursor-grabbing touch-none" title="Arrastrar para mover la categoría" aria-hidden="true">
-                                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M9 5h2v2H9V5zm0 6h2v2H9v-2zm0 6h2v2H9v-2zm4-12h2v2h-2V5zm0 6h2v2h-2v-2zm0 6h2v2h-2v-2z"></path></svg>
-                                                </span>
-                                                <div class="flex flex-col">
-                                                    <button type="button" data-mover-categoria="-1" class="inline-flex items-center justify-center w-7 h-6 rounded text-text-secondary hover:text-accent-deep hover:bg-accent-blue/10 disabled:opacity-25 disabled:pointer-events-none" title="Subir categoría" aria-label="Subir la categoría {{ $categoria['nombre'] ?? '' }}">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
-                                                    </button>
-                                                    <button type="button" data-mover-categoria="1" class="inline-flex items-center justify-center w-7 h-6 rounded text-text-secondary hover:text-accent-deep hover:bg-accent-blue/10 disabled:opacity-25 disabled:pointer-events-none" title="Bajar categoría" aria-label="Bajar la categoría {{ $categoria['nombre'] ?? '' }}">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                                    </button>
-                                                </div>
-                                            </div>
+                                            {{-- Mover la categoría: se arrastra del agarre. --}}
+                                            <span class="categoria-agarre flex items-center justify-center flex-shrink-0 w-9 pl-2 sm:pl-3 text-text-secondary opacity-60 hover:opacity-100 hover:text-accent-deep cursor-grab active:cursor-grabbing touch-none" title="Arrastrar para mover la categoría" aria-hidden="true">
+                                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M9 5h2v2H9V5zm0 6h2v2H9v-2zm0 6h2v2H9v-2zm4-12h2v2h-2V5zm0 6h2v2h-2v-2zm0 6h2v2h-2v-2z"></path></svg>
+                                            </span>
                                             <button type="button" class="editor-categoria-cabecera flex-1 min-w-0 flex items-center gap-3 pl-2 pr-4 sm:pr-5 py-3.5 text-left hover:bg-primary-dark/60 transition-colors" aria-expanded="false">
                                                 <svg class="editor-categoria-flecha w-4 h-4 text-text-secondary flex-shrink-0 -rotate-90 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                                 <span class="flex-1 min-w-0 font-semibold text-text-primary truncate">{{ $categoria['nombre'] ?? 'Sin nombre' }}</span>
@@ -550,20 +540,22 @@
                                                                     <div class="flex items-center gap-2 flex-shrink-0">
                                                                         <div class="flex items-center bg-secondary-dark border border-accent-blue/50 rounded-lg overflow-hidden shadow-md hover:border-accent-blue transition-colors">
                                                                             <span class="text-accent-blue font-bold text-sm px-2.5 py-1.5 border-r border-accent-blue/40 bg-accent-blue/10">$</span>
-                                                                            {{-- El precio se muestra CON su formato. Antes iba un
-                                                                                 preg_replace('/[^0-9]/') que convertía "$5.700,00" en
-                                                                                 570000, y al perder el foco guardaba eso: pasar por el
-                                                                                 campo multiplicaba el precio por cien. --}}
-                                                                            <input type="text"
+                                                                            {{-- Se ve con formato ("3.500"); al tocarlo pierde los puntos
+                                                                                 y se escriben sólo números (y coma para centavos). El
+                                                                                 servidor lo guarda con el formato único (Support\Precio). --}}
+                                                                            <input type="text" inputmode="decimal"
                                                                                    value="{{ \App\Support\Precio::paraEditar($plato['precio'] ?? '') }}"
                                                                                    placeholder="0"
                                                                                    data-original-value="{{ \App\Support\Precio::paraEditar($plato['precio'] ?? '') }}"
-                                                                                   oninput="this.value = this.value.replace(/[^0-9.,]/g, '')"
+                                                                                   onfocus="this.value = this.value.replace(/\./g, '')"
+                                                                                   oninput="this.value = this.value.replace(/[^0-9,]/g, '')"
+                                                                                   onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"
                                                                                    onblur="updatePlatoPrecio({{ $categoriaIndex }}, {{ $platoIndex }}, this.value)"
                                                                                    class="text-accent-blue font-bold text-base bg-transparent px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-accent-blue/50 transition-all w-20 text-right placeholder:text-accent-gray/50"
                                                                                    id="precio-input-{{ $categoriaIndex }}-{{ $platoIndex }}">
                                                                         </div>
-                                                                        <span class="text-accent-blue text-xs min-w-[16px]" id="precio-status-{{ $categoriaIndex }}-{{ $platoIndex }}"></span>
+                                                                        {{-- Ancho fijo afuera: el ✓ de adentro cambia de clases al guardar. --}}
+                                                                        <span class="w-4 flex-shrink-0"><span class="text-accent-blue text-xs" id="precio-status-{{ $categoriaIndex }}-{{ $platoIndex }}"></span></span>
                                                                     </div>
                                                                     <!-- Plato estrella: el asistente lo recomienda primero. Vive acá y no
                                                                          en una lista aparte para que la marca viaje con el plato. -->
@@ -4222,13 +4214,14 @@
             const statusElement = document.getElementById(`precio-status-${categoriaIndex}-${platoIndex}`);
             const inputElement = document.getElementById(`precio-input-${categoriaIndex}-${platoIndex}`);
             
-            // Se manda TAL CUAL lo escribió el comercio: el backend decide si hay que
-            // formatearlo (Support\Precio). Antes acá se le quitaban los separadores y se
-            // reenviaba "$ " + el número pelado, así que "$5.700,00" volvía como "$ 570000".
+            // Se manda lo escrito y el servidor le da el formato (Support\Precio).
             const precioEscrito = nuevoPrecio.toString().trim();
 
-            // Entrar y salir del campo no guarda nada: sólo se manda si cambió lo que mostraba.
-            if (precioEscrito === (inputElement.dataset.originalValue ?? '').trim()) {
+            // Entrar y salir del campo no guarda nada: al entrar se le sacaron los puntos, así
+            // que se compara sin ellos y, si no cambió, vuelve a mostrarse como estaba.
+            const mostrado = (inputElement.dataset.originalValue ?? '').trim();
+            if (precioEscrito === mostrado.replace(/\./g, '')) {
+                inputElement.value = mostrado;
                 return;
             }
 
@@ -4951,19 +4944,10 @@
             initializeOrdenCategorias();
         }
 
-        // Mover categorías, arrastrando del agarre o con las flechas.
+        // Mover categorías arrastrando del agarre.
         function initializeOrdenCategorias() {
             const editor = document.getElementById('editor-categorias');
             if (!editor) return;
-
-            const categorias = () => Array.from(editor.querySelectorAll(':scope > .editor-categoria'));
-
-            // La primera no sube y la última no baja.
-            const marcarExtremos = () => categorias().forEach((cat, i, todas) => {
-                cat.querySelector('[data-mover-categoria="-1"]').disabled = i === 0;
-                cat.querySelector('[data-mover-categoria="1"]').disabled = i === todas.length - 1;
-            });
-            marcarExtremos();
 
             new Sortable(editor, {
                 animation: 150,
@@ -4973,19 +4957,6 @@
                 onEnd: (evt) => {
                     if (evt.oldIndex !== evt.newIndex) guardarOrdenCategorias();
                 }
-            });
-
-            editor.addEventListener('click', (e) => {
-                const flecha = e.target.closest('[data-mover-categoria]');
-                if (!flecha) return;
-
-                const cat = flecha.closest('.editor-categoria');
-                const sube = flecha.dataset.moverCategoria === '-1';
-                const vecina = sube ? cat.previousElementSibling : cat.nextElementSibling;
-                if (!vecina) return;
-
-                sube ? vecina.before(cat) : vecina.after(cat);
-                guardarOrdenCategorias();
             });
         }
 

@@ -5,11 +5,13 @@ namespace App\Support;
 /**
  * Criterio único para los precios del menú.
  *
- * Existía repartido en tres lados que no coincidían: `Comercio::formatearPrecioPromo()`,
- * el `parsePriceToCents()` del carrito y un `"$ " + valor` suelto en el JavaScript del
- * panel. Ese último rompía precios: el input mostraba "$5.700,00" como `570000` —le sacaba
- * la coma y los centavos quedaban pegados— y al perder el foco guardaba `$ 570000`. Bastaba
- * pasar por el campo, sin escribir nada, para multiplicar el precio por cien.
+ * Todos los precios numéricos se guardan con el mismo formato: "$3.500" (punto de miles, sin
+ * ",00"; los centavos sólo si los hay: "$3.500,50"). Vale para lo que lee la IA, lo que se
+ * carga en el panel y lo que entra por Excel. Lo que no es un número ("2x1", "consultar",
+ * "$3000 / $4500") se guarda como vino.
+ *
+ * Los números se leen con la regla argentina: el punto separa miles y la coma los decimales,
+ * salvo "X.YY", que es decimal. El carrito y las comandas usan la misma ({@see aCentavos()}).
  */
 class Precio
 {
@@ -17,11 +19,11 @@ class Precio
      * Saca las mañas de las cartas impresas, que la IA copia tal cual:
      *
      * - "$8000.-" → "$8000" (el ".-" es el "sin centavos" de las cartas de acá).
-     * - "$13MIL.-" → "$13000", que es lo que suma el pedido.
+     * - "$13MIL.-" → "$13000".
      * - "$" → "" (el precio quedó en blanco en el papel: vacío, el panel lo marca como
      *   plato sin precio).
      *
-     * Todo lo demás ("$5.700,00", "2x1", "consultar") vuelve sin tocar.
+     * Todo lo demás vuelve sin tocar.
      */
     public static function limpiar(?string $precio): string
     {
@@ -41,14 +43,62 @@ class Precio
     }
 
     /**
-     * `limpiar()` sobre todos los platos de un menú ya decodificado.
+     * El precio en centavos, o null si no tiene ningún número.
+     *
+     * Toma los dígitos aunque haya texto alrededor ("$3.800 c/u"): es lo que suma el pedido.
      */
-    public static function limpiarMenu(array $contenido): array
+    public static function aCentavos(?string $precio): ?int
+    {
+        $s = preg_replace('/[^0-9.,]/', '', self::limpiar($precio));
+
+        if ($s === '' || ! preg_match('/\d/', $s)) {
+            return null;
+        }
+
+        if (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $s)) {
+            $s = str_replace(',', '', $s);                 // formato inglés: "29,000.00" o "29,000"
+        } elseif (str_contains($s, ',')) {
+            $s = str_replace(['.', ','], ['', '.'], $s);   // coma decimal, puntos son miles
+        } elseif (! preg_match('/^\d+\.\d{2}$/', $s)) {
+            $s = str_replace('.', '', $s);                 // puntos = miles (salvo "X.YY" decimal)
+        }
+
+        return is_numeric($s) ? (int) round(((float) $s) * 100) : null;
+    }
+
+    /**
+     * Deja el precio como se guarda en el menú: "4500", "$4.500,00" o "$4500.-" → "$4.500".
+     */
+    public static function formatear(?string $precio): string
+    {
+        $precio = self::limpiar($precio);
+
+        // Sólo un número, con o sin "$": se pasa al formato único. Si hay texto, va tal cual.
+        if (! preg_match('/^\$?\s*[\d.,]*\d[\d.,]*$/', $precio)) {
+            return $precio;
+        }
+
+        $centavos = self::aCentavos($precio);
+
+        if ($centavos === null) {
+            return $precio;
+        }
+
+        $resto = $centavos % 100;
+
+        return '$'.number_format(intdiv($centavos, 100), 0, ',', '.')
+            .($resto ? ','.sprintf('%02d', $resto) : '');
+    }
+
+    /**
+     * `formatear()` sobre todos los platos de un menú ya decodificado.
+     */
+    public static function formatearMenu(array $contenido): array
     {
         foreach ($contenido['categorias'] ?? [] as $c => $categoria) {
             foreach ($categoria['platos'] ?? [] as $p => $plato) {
                 if (is_string($plato['precio'] ?? null)) {
-                    $contenido['categorias'][$c]['platos'][$p]['precio'] = self::limpiar($plato['precio']);
+                    $contenido['categorias'][$c]['platos'][$p]['precio'] = self::formatear($plato['precio']);
                 }
             }
         }
@@ -57,45 +107,11 @@ class Precio
     }
 
     /**
-     * Deja el precio como se guarda en el menú.
-     *
-     * Solo interpreta cuando NO hay ambigüedad: un número pelado ("4500") es un precio sin
-     * formatear y se formatea. Cualquier otra cosa ("$5.700,00", "12.50", "2x1") ya trae
-     * una decisión de quien la escribió y se respeta tal cual — acá entran menús de
-     * cualquier país y no podemos adivinar si el punto es miles o decimales.
-     */
-    public static function formatear(?string $precio): string
-    {
-        $precio = self::limpiar($precio);
-
-        if ($precio === '') {
-            return '';
-        }
-
-        // Número pelado: el comercio escribió "4500" y le ponemos el formato.
-        if (ctype_digit($precio)) {
-            return '$'.number_format((float) $precio, 0, ',', '.');
-        }
-
-        // Ya trae separadores ("5.700,00"): respetamos su formato, pero le devolvemos el
-        // "$" que el input le saca para editar. Sin esto, tocar un precio se lo comía.
-        if (preg_match('/^[0-9.,\s]+$/', $precio)) {
-            return '$'.$precio;
-        }
-
-        // Cualquier otra cosa ("2x1", "consultar", "$5.700,00") ya está como la quisieron.
-        return $precio;
-    }
-
-    /**
-     * El precio como debe verse en el input de edición: sin el símbolo, con su formato.
-     *
-     * NO se le quitan los separadores. Ese era el bug: `preg_replace('/[^0-9]/', ...)`
-     * convertía "$5.700,00" en "570000".
+     * El precio como se ve en el campo del editor: "$3.500" → "3.500". Al tocarlo, el campo
+     * le saca los puntos y se escriben sólo números.
      */
     public static function paraEditar(?string $precio): string
     {
-        // Limpio primero: el input sólo admite números, así "13MIL" se muestra como "13000".
-        return trim(str_replace('$', '', self::limpiar($precio)));
+        return trim(str_replace('$', '', self::formatear($precio)));
     }
 }

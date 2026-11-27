@@ -31,31 +31,10 @@ class CartController extends Controller
         return $cart->load('items');
     }
 
-    /**
-     * Convierte un texto de precio a centavos usando formato argentino:
-     * el '.' es separador de miles y la ',' es el decimal ("$3.800" => 380000).
-     * Un valor de miles nunca termina en exactamente 2 dígitos tras el punto,
-     * así se distingue "3.800" (=3800) de "3.50" (=3,50) sin ambigüedad.
-     */
+    /** Precio del menú a centavos: la regla vive en {@see Precio::aCentavos()}. */
     private function parsePriceToCents(?string $txt): ?int
     {
-        if ($txt === null) {
-            return null;
-        }
-        // `limpiar` traduce "$13MIL.-" a "$13000" antes de quedarse sólo con los números.
-        $s = preg_replace('/[^0-9.,]/', '', Precio::limpiar($txt));
-        if ($s === '') {
-            return null;
-        }
-        if (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $s)) {
-            $s = str_replace(',', '', $s);                 // formato inglés: "29,000.00" o "29,000"
-        } elseif (str_contains($s, ',')) {
-            $s = str_replace(['.', ','], ['', '.'], $s);   // coma decimal, puntos son miles
-        } elseif (! preg_match('/^\d+\.\d{2}$/', $s)) {
-            $s = str_replace('.', '', $s);                 // puntos = miles (salvo "X.YY" decimal)
-        }
-
-        return is_numeric($s) ? (int) round(((float) $s) * 100) : null;
+        return Precio::aCentavos($txt);
     }
 
     private function recalcTotal(Cart $cart): void

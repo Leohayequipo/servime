@@ -316,32 +316,9 @@ class ComandaService
         $comanda->update(['total_centavos' => $total]);
     }
 
-    /**
-     * Precio en centavos desde el texto del menú, en formato argentino.
-     *
-     * Misma regla que el carrito ({@see \App\Http\Controllers\CartController}): el '.'
-     * es separador de miles y la ',' el decimal, salvo el caso "X.YY" que sí es decimal.
-     */
+    /** Precio del menú a centavos: misma regla que el carrito ({@see \App\Support\Precio::aCentavos()}). */
     private function aCentavos(?string $texto): ?int
     {
-        if ($texto === null) {
-            return null;
-        }
-
-        $s = preg_replace('/[^0-9.,]/', '', \App\Support\Precio::limpiar($texto));
-
-        if ($s === '') {
-            return null;
-        }
-
-        if (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $s)) {
-            $s = str_replace(',', '', $s);                 // formato inglés: "29,000.00" o "29,000"
-        } elseif (str_contains($s, ',')) {
-            $s = str_replace(['.', ','], ['', '.'], $s);
-        } elseif (! preg_match('/^\d+\.\d{2}$/', $s)) {
-            $s = str_replace('.', '', $s);
-        }
-
-        return is_numeric($s) ? (int) round(((float) $s) * 100) : null;
+        return \App\Support\Precio::aCentavos($texto);
     }
 }

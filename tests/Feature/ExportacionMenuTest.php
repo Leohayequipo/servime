@@ -87,7 +87,7 @@ class ExportacionMenuTest extends TestCase
         $platos = $import->getData()['categorias'][0]['platos'];
 
         $this->assertSame('$4.500', $platos[0]['precio'], 'número pelado: se formatea');
-        $this->assertSame('$5.700,00', $platos[1]['precio'], 'ya tenía formato: se respeta');
+        $this->assertSame('$5.700', $platos[1]['precio'], 'con otro formato: pasa al formato único');
         $this->assertSame('2x1', $platos[2]['precio'], 'texto: se respeta');
     }
 
