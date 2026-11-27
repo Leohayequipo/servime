@@ -1428,6 +1428,43 @@
                           .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
             }
 
+            // [texto](dirección), una dirección con http(s), o el sitio de The Faro
+            // Factory escrito sin el http.
+            const LINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s()<>"'*]+)\)|https?:\/\/[^\s<>"'*`]+|(?:www\.)?thefarofactory\.com\.ar(?:\/[^\s<>"'*`]*)?/g;
+
+            function enlace(url, texto) {
+                return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="underline font-semibold" style="color:var(--accent-ink); overflow-wrap:anywhere;">${escapeHtml(texto)}</a>`;
+            }
+
+            // Escapa el mensaje y convierte las direcciones en enlaces.
+            function escaparConEnlaces(str) {
+                let html = '';
+                let desde = 0;
+
+                for (const m of str.matchAll(LINK_RE)) {
+                    const [todo, texto, destino] = m;
+                    let largo = todo.length;
+                    let link;
+
+                    if (destino) {
+                        link = enlace(destino, texto);
+                    } else {
+                        // El dominio de un email (hola@thefarofactory.com.ar) no es un enlace
+                        if (str[m.index - 1] === '@') continue;
+
+                        // El punto o la coma que cierran la frase no son parte de la dirección
+                        const visible = todo.replace(/[.,;:!?)\]]+$/, '');
+                        largo = visible.length;
+                        link = enlace(visible.startsWith('http') ? visible : 'https://' + visible, visible);
+                    }
+
+                    html += escapeHtml(str.slice(desde, m.index)) + link;
+                    desde = m.index + largo;
+                }
+
+                return html + escapeHtml(str.slice(desde));
+            }
+
             // Email y WhatsApp viven SOLO en la barra fija de abajo. Antes se repetían
             // dentro de cada respuesta del bot, así que a la segunda pregunta el panel
             // tenía cuatro botones haciendo lo mismo.
@@ -1458,7 +1495,7 @@
             function renderBotMessage(text) {
                 const wrap = document.createElement('div');
                 wrap.className = 'chat-msg-animate flex items-start gap-2.5';
-                const formatted = text
+                const formatted = escaparConEnlaces(text)
                     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
                     .replace(/\n/g, '<br>');
                 const avatar = `<span class="inline-flex h-7 w-7 items-center justify-center rounded-xl shrink-0 mt-0.5" style="background:var(--accent);"><span class="font-display text-xs" style="color:var(--on-accent);">S</span></span>`;
