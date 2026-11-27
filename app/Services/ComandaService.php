@@ -328,7 +328,7 @@ class ComandaService
             return null;
         }
 
-        $s = preg_replace('/[^0-9.,]/', '', $texto);
+        $s = preg_replace('/[^0-9.,]/', '', \App\Support\Precio::limpiar($texto));
 
         if ($s === '') {
             return null;

@@ -1745,6 +1745,9 @@
         // así distinguimos "3.800" (=3800) de "3.50" (=3,50) sin ambigüedad.
         function parsePriceToCents(txt){
             if(!txt) return null;
+            // "$13MIL.-" son 13.000: misma regla que Support\Precio::limpiar().
+            const mil = String(txt).trim().match(/^\$?\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*mil\s*[.,]?\s*[-–—]*$/i);
+            if(mil) return Math.round(parseFloat(mil[1]+'.'+(mil[2]||'0'))*1000)*100;
             let s = String(txt).replace(/[^0-9.,]/g,'');
             if(!s) return null;
             if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)){

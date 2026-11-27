@@ -1123,17 +1123,15 @@ class MenuController extends Controller
             $categoria = &$contenido['categorias'][$categoriaIndex];
             $platosOrden = $validated['platos_order'];
 
-            // Validar que los índices coincidan con la cantidad de platos
-            if (count($platosOrden) !== count($categoria['platos'])) {
-                return response()->json(['error' => 'El orden no coincide con la cantidad de platos.'], 400);
+            // Tienen que venir todos los platos de la categoría, una sola vez cada uno.
+            if (! $this->mismosElementos($platosOrden, array_keys($categoria['platos']))) {
+                return response()->json(['error' => 'El orden no coincide con los platos de la categoría.'], 400);
             }
 
             // Reordenar platos según el nuevo orden
             $nuevosPlatos = [];
             foreach ($platosOrden as $indiceOriginal) {
-                if (isset($categoria['platos'][$indiceOriginal])) {
-                    $nuevosPlatos[] = $categoria['platos'][$indiceOriginal];
-                }
+                $nuevosPlatos[] = $categoria['platos'][$indiceOriginal];
             }
 
             $categoria['platos'] = $nuevosPlatos;
@@ -1152,6 +1150,61 @@ class MenuController extends Controller
                 'error' => 'Error al reordenar los platos: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Mover categorías: la carta queda en el orden en que se cargaron las fotos y el
+     * comercio la acomoda acá. La lista y el chat siguen el orden del JSON.
+     *
+     * Llegan los índices de las categorías que muestra el editor, en su orden nuevo. La de
+     * promos no se muestra ahí, así que se queda en su lugar.
+     */
+    public function reordenarCategorias(Request $request, Comercio $comercio, Menu $menu)
+    {
+        $this->autorizarMenu($comercio, $menu);
+
+        $validated = $request->validate([
+            'categorias_order' => 'required|array',
+            'categorias_order.*' => 'integer',
+        ]);
+
+        try {
+            $contenido = $this->getMenuContent($menu);
+            $categorias = $contenido['categorias'];
+
+            $posiciones = array_keys(array_filter(
+                $categorias,
+                fn ($c) => ! Menu::esCategoriaDePromociones($c['nombre'] ?? '')
+            ));
+            $orden = array_map('intval', array_values($validated['categorias_order']));
+
+            if (! $this->mismosElementos($orden, $posiciones)) {
+                return response()->json(['error' => 'La carta cambió: recargá la pantalla y probá de nuevo.'], 400);
+            }
+
+            foreach ($posiciones as $i => $posicion) {
+                $contenido['categorias'][$posicion] = $categorias[$orden[$i]];
+            }
+
+            $this->saveMenuContent($menu, $contenido);
+
+            return response()->json(['success' => true, 'message' => 'Categorías reordenadas']);
+
+        } catch (\Exception $e) {
+            \Log::error('Error al reordenar categorías: '.$e->getMessage());
+
+            return response()->json(['error' => 'Error al reordenar las categorías.'], 500);
+        }
+    }
+
+    /** Si las dos listas tienen los mismos índices, cada uno una sola vez, en cualquier orden. */
+    private function mismosElementos(array $a, array $b): bool
+    {
+        $a = array_map('intval', $a);
+        sort($a);
+        sort($b);
+
+        return $a === $b;
     }
 
     /**

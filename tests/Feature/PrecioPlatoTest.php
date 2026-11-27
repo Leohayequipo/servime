@@ -86,6 +86,71 @@ class PrecioPlatoTest extends TestCase
         $this->assertSame('', Precio::formatear(''));
     }
 
+    public function test_limpia_lo_que_la_ia_copia_de_la_carta_impresa(): void
+    {
+        $casos = [
+            '$8000.-' => '$8000',
+            '$ 8.000,-' => '$ 8.000',
+            '$8000.—' => '$8000',
+            '$13MIL.-' => '$13000',
+            '$13,5 mil' => '$13500',
+            '$' => '',
+            '$.-' => '',
+            // Lo que no tiene ninguna de esas mañas vuelve igual.
+            '$5.700,00' => '$5.700,00',
+            '$12.50' => '$12.50',
+            '2x1' => '2x1',
+            'consultar' => 'consultar',
+            'Precio no especificado' => 'Precio no especificado',
+        ];
+
+        foreach ($casos as $impreso => $limpio) {
+            $this->assertSame($limpio, Precio::limpiar($impreso), "limpiar $impreso");
+        }
+    }
+
+    public function test_limpia_todos_los_platos_de_un_menu(): void
+    {
+        $menu = Precio::limpiarMenu(['categorias' => [
+            ['nombre' => 'Whiskys', 'platos' => [['nombre' => 'J&B', 'precio' => '$13MIL.-']]],
+            ['nombre' => 'Tartas', 'platos' => []],
+            ['nombre' => 'Helados', 'platos' => [['nombre' => 'Casatta']]],
+        ]]);
+
+        $this->assertSame('$13000', $menu['categorias'][0]['platos'][0]['precio']);
+        $this->assertSame(['nombre' => 'Casatta'], $menu['categorias'][2]['platos'][0]);
+    }
+
+    public function test_el_comando_limpia_los_menus_viejos_solo_si_se_le_pide(): void
+    {
+        $comercio = Comercio::factory()->create();
+        $menu = Menu::factory()->for($comercio)->activo()->create([
+            'contexto_gpt' => json_encode(['categorias' => [[
+                'nombre' => 'Whiskys',
+                'platos' => [
+                    ['nombre' => 'J&B', 'precio' => '$13MIL.-'],
+                    ['nombre' => 'Cointreau', 'precio' => '$'],
+                    ['nombre' => 'Tostadas', 'precio' => '$5.700,00'],
+                ],
+            ]]]),
+        ]);
+        $precios = fn () => array_column(json_decode($menu->fresh()->contexto_gpt, true)['categorias'][0]['platos'], 'precio');
+
+        // Sin --guardar sólo muestra.
+        $this->artisan('menus:limpiar-precios', ['menu' => $menu->id])->assertSuccessful();
+        $this->assertSame(['$13MIL.-', '$', '$5.700,00'], $precios());
+
+        $this->artisan('menus:limpiar-precios', ['menu' => $menu->id, '--guardar' => true])->assertSuccessful();
+        $this->assertSame(['$13000', '', '$5.700,00'], $precios());
+    }
+
+    public function test_el_input_de_un_precio_en_miles_no_pierde_los_miles(): void
+    {
+        // El input sólo admite números: "13MIL" se muestra como "13000".
+        $this->assertSame('13000', Precio::paraEditar('$13MIL.-'));
+        $this->assertSame('8000', Precio::paraEditar('$8000.-'));
+    }
+
     public function test_editar_el_mismo_precio_muchas_veces_no_lo_corre(): void
     {
         // El ciclo mostrar -> guardar -> mostrar tiene que ser estable: si cada vuelta le

@@ -14,6 +14,49 @@ namespace App\Support;
 class Precio
 {
     /**
+     * Saca las mañas de las cartas impresas, que la IA copia tal cual:
+     *
+     * - "$8000.-" → "$8000" (el ".-" es el "sin centavos" de las cartas de acá).
+     * - "$13MIL.-" → "$13000", que es lo que suma el pedido.
+     * - "$" → "" (el precio quedó en blanco en el papel: vacío, el panel lo marca como
+     *   plato sin precio).
+     *
+     * Todo lo demás ("$5.700,00", "2x1", "consultar") vuelve sin tocar.
+     */
+    public static function limpiar(?string $precio): string
+    {
+        $precio = trim((string) $precio);
+
+        if (preg_match('/^\$\s*[.,]?\s*\p{Pd}*$/u', $precio)) {
+            return '';
+        }
+
+        // "13MIL" o "13,5 mil". Sólo si es TODO el precio: "2x1 13mil" se deja como está.
+        if (preg_match('/^(\$?)\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*mil\s*[.,]?\s*\p{Pd}*$/iu', $precio, $m)) {
+            return $m[1].(int) round((float) ($m[2].'.'.($m[3] ?? '0')) * 1000);
+        }
+
+        // El ".-" (o un punto o coma sueltos) al final de un número.
+        return preg_replace('/(?<=\d)\s*(?:[.,]\s*\p{Pd}*|\p{Pd}+)$/u', '', $precio) ?? $precio;
+    }
+
+    /**
+     * `limpiar()` sobre todos los platos de un menú ya decodificado.
+     */
+    public static function limpiarMenu(array $contenido): array
+    {
+        foreach ($contenido['categorias'] ?? [] as $c => $categoria) {
+            foreach ($categoria['platos'] ?? [] as $p => $plato) {
+                if (is_string($plato['precio'] ?? null)) {
+                    $contenido['categorias'][$c]['platos'][$p]['precio'] = self::limpiar($plato['precio']);
+                }
+            }
+        }
+
+        return $contenido;
+    }
+
+    /**
      * Deja el precio como se guarda en el menú.
      *
      * Solo interpreta cuando NO hay ambigüedad: un número pelado ("4500") es un precio sin
@@ -23,7 +66,7 @@ class Precio
      */
     public static function formatear(?string $precio): string
     {
-        $precio = trim((string) $precio);
+        $precio = self::limpiar($precio);
 
         if ($precio === '') {
             return '';
@@ -52,6 +95,7 @@ class Precio
      */
     public static function paraEditar(?string $precio): string
     {
-        return trim(str_replace('$', '', (string) $precio));
+        // Limpio primero: el input sólo admite números, así "13MIL" se muestra como "13000".
+        return trim(str_replace('$', '', self::limpiar($precio)));
     }
 }

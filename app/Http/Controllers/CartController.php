@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cart;
 use App\Models\Comercio;
 use App\Models\Mesa;
+use App\Support\Precio;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
@@ -41,7 +42,8 @@ class CartController extends Controller
         if ($txt === null) {
             return null;
         }
-        $s = preg_replace('/[^0-9.,]/', '', $txt);
+        // `limpiar` traduce "$13MIL.-" a "$13000" antes de quedarse sólo con los números.
+        $s = preg_replace('/[^0-9.,]/', '', Precio::limpiar($txt));
         if ($s === '') {
             return null;
         }

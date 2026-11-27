@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Menu;
 use App\Support\ArmaPayloadOpenAI;
+use App\Support\Precio;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -152,6 +153,12 @@ TXT;
                         'json_error' => json_last_error_msg(),
                     ]);
                     throw new \Exception('JSON inválido antes de guardar: '.json_last_error_msg());
+                }
+
+                // Los precios se guardan limpios, venga de Gemini o de OpenAI: la IA los
+                // copia como están impresos ("$8000.-", "$13MIL.-").
+                if (is_array($jsonValidacion) && isset($jsonValidacion['categorias'])) {
+                    $gptResponse = json_encode(Precio::limpiarMenu($jsonValidacion), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
                 }
 
                 // 4. Actualizar con la respuesta de GPT (ya procesada)

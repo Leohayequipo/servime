@@ -94,6 +94,15 @@ class Menu extends Model
     }
 
     /**
+     * La categoría de promos tiene su sección propia en el editor: no se lista (ni se
+     * mueve) junto a las demás.
+     */
+    public static function esCategoriaDePromociones(?string $nombre): bool
+    {
+        return strtolower(trim((string) $nombre)) === 'promociones del día';
+    }
+
+    /**
      * Los platos del menú ya procesado, aplanados y sin sus categorías.
      *
      * Devuelve vacío si el JSON no se puede leer: esto alimenta avisos y contadores, y

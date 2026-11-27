@@ -63,6 +63,9 @@ class CartTest extends TestCase
             'punto al final' => ['$3800.', 380000],
             'decimal con punto' => ['$3.50', 350],
             'decimal con coma' => ['$3,50', 350],
+            'sin centavos impreso' => ['$8000.-', 800000],
+            'en miles' => ['$13MIL.-', 1300000],
+            'en miles con decimal' => ['$13,5 mil', 1350000],
         ];
     }
 

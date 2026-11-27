@@ -823,6 +823,9 @@
         // Precio con formato argentino a centavos: el punto separa miles y la coma decimales.
         // "3.800" son 3800 y "3.50" son 3,50: un valor de miles nunca deja 2 dígitos tras el punto.
         function aCentavos(txt) {
+            // "$13MIL.-" son 13.000: misma regla que Support\Precio::limpiar().
+            const mil = String(txt || '').trim().match(/^\$?\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*mil\s*[.,]?\s*[-–—]*$/i);
+            if (mil) return Math.round(parseFloat(mil[1] + '.' + (mil[2] || '0')) * 1000) * 100;
             let s = String(txt || '').replace(/[^0-9.,]/g, '');
             if (!s) return null;
             if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');   // inglés: "29,000.00" o "29,000"

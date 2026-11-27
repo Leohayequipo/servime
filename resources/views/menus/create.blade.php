@@ -462,8 +462,7 @@
                                         @foreach($categorias as $categoriaIndex => $categoria)
                                             @php
                                                 // Filtrar "Promociones del Día" ya que tiene su propia sección dedicada
-                                                $nombreCategoria = strtolower(trim($categoria['nombre'] ?? ''));
-                                                if ($nombreCategoria === 'promociones del día') {
+                                                if (\App\Models\Menu::esCategoriaDePromociones($categoria['nombre'] ?? '')) {
                                                     continue;
                                                 }
                                             @endphp
@@ -473,7 +472,22 @@
                                             $sinFotoCat = collect($platosCat)->filter(fn ($p) => blank($p['imagen'] ?? null))->count();
                                         @endphp
                                         <div class="editor-categoria border border-accent-gray rounded-xl overflow-hidden bg-secondary-dark" data-categoria-editor="{{ $categoriaIndex }}">
-                                            <button type="button" class="editor-categoria-cabecera w-full flex items-center gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-primary-dark/60 transition-colors" aria-expanded="false">
+                                            <div class="flex items-stretch">
+                                            {{-- Mover la categoría: se arrastra del agarre, o de a un lugar con las flechas. --}}
+                                            <div class="flex items-center flex-shrink-0 pl-2 sm:pl-3">
+                                                <span class="categoria-agarre inline-flex items-center justify-center w-7 h-10 text-text-secondary hover:text-accent-deep cursor-grab active:cursor-grabbing touch-none" title="Arrastrar para mover la categoría" aria-hidden="true">
+                                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M9 5h2v2H9V5zm0 6h2v2H9v-2zm0 6h2v2H9v-2zm4-12h2v2h-2V5zm0 6h2v2h-2v-2zm0 6h2v2h-2v-2z"></path></svg>
+                                                </span>
+                                                <div class="flex flex-col">
+                                                    <button type="button" data-mover-categoria="-1" class="inline-flex items-center justify-center w-7 h-6 rounded text-text-secondary hover:text-accent-deep hover:bg-accent-blue/10 disabled:opacity-25 disabled:pointer-events-none" title="Subir categoría" aria-label="Subir la categoría {{ $categoria['nombre'] ?? '' }}">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+                                                    </button>
+                                                    <button type="button" data-mover-categoria="1" class="inline-flex items-center justify-center w-7 h-6 rounded text-text-secondary hover:text-accent-deep hover:bg-accent-blue/10 disabled:opacity-25 disabled:pointer-events-none" title="Bajar categoría" aria-label="Bajar la categoría {{ $categoria['nombre'] ?? '' }}">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <button type="button" class="editor-categoria-cabecera flex-1 min-w-0 flex items-center gap-3 pl-2 pr-4 sm:pr-5 py-3.5 text-left hover:bg-primary-dark/60 transition-colors" aria-expanded="false">
                                                 <svg class="editor-categoria-flecha w-4 h-4 text-text-secondary flex-shrink-0 -rotate-90 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                                 <span class="flex-1 min-w-0 font-semibold text-text-primary truncate">{{ $categoria['nombre'] ?? 'Sin nombre' }}</span>
                                                 <span class="text-sm text-text-secondary flex-shrink-0">{{ count($platosCat) }} {{ count($platosCat) === 1 ? 'plato' : 'platos' }}</span>
@@ -486,6 +500,7 @@
                                                 <span class="hidden sm:inline text-xs px-2 py-0.5 rounded-full border border-accent-gray text-text-secondary flex-shrink-0"
                                                       data-sin-foto-cat="{{ $categoriaIndex }}" @unless($sinFotoCat) style="display:none" @endunless>{{ $sinFotoCat }} sin foto</span>
                                             </button>
+                                            </div>
 
                                             <div class="editor-categoria-cuerpo hidden border-t border-accent-gray">
                                                 <div class="divide-y divide-accent-gray/60" id="platos-container-{{ $categoriaIndex }}" data-categoria-index="{{ $categoriaIndex }}">
@@ -4212,8 +4227,8 @@
             // reenviaba "$ " + el número pelado, así que "$5.700,00" volvía como "$ 570000".
             const precioEscrito = nuevoPrecio.toString().trim();
 
-            // Si está vacío, no hacer nada (permitir precios vacíos)
-            if (precioEscrito === '' && inputElement.value === '') {
+            // Entrar y salir del campo no guarda nada: sólo se manda si cambió lo que mostraba.
+            if (precioEscrito === (inputElement.dataset.originalValue ?? '').trim()) {
                 return;
             }
 
@@ -4295,10 +4310,9 @@
             } catch (error) {
                 console.error('Error al actualizar precio:', error);
                 
-                // Restaurar valor original numérico
+                // Restaurar lo que mostraba, tal cual y con sus separadores.
                 if (inputElement) {
-                    const valorOriginalNumerico = valorOriginal.replace(/[^0-9]/g, '');
-                    inputElement.value = valorOriginalNumerico;
+                    inputElement.value = valorOriginal;
                 }
                 
                 // Mostrar error
@@ -4933,10 +4947,100 @@
                     }
                 });
             });
+
+            initializeOrdenCategorias();
+        }
+
+        // Mover categorías, arrastrando del agarre o con las flechas.
+        function initializeOrdenCategorias() {
+            const editor = document.getElementById('editor-categorias');
+            if (!editor) return;
+
+            const categorias = () => Array.from(editor.querySelectorAll(':scope > .editor-categoria'));
+
+            // La primera no sube y la última no baja.
+            const marcarExtremos = () => categorias().forEach((cat, i, todas) => {
+                cat.querySelector('[data-mover-categoria="-1"]').disabled = i === 0;
+                cat.querySelector('[data-mover-categoria="1"]').disabled = i === todas.length - 1;
+            });
+            marcarExtremos();
+
+            new Sortable(editor, {
+                animation: 150,
+                handle: '.categoria-agarre',
+                draggable: '.editor-categoria',
+                ghostClass: 'opacity-50',
+                onEnd: (evt) => {
+                    if (evt.oldIndex !== evt.newIndex) guardarOrdenCategorias();
+                }
+            });
+
+            editor.addEventListener('click', (e) => {
+                const flecha = e.target.closest('[data-mover-categoria]');
+                if (!flecha) return;
+
+                const cat = flecha.closest('.editor-categoria');
+                const sube = flecha.dataset.moverCategoria === '-1';
+                const vecina = sube ? cat.previousElementSibling : cat.nextElementSibling;
+                if (!vecina) return;
+
+                sube ? vecina.before(cat) : vecina.after(cat);
+                guardarOrdenCategorias();
+            });
+        }
+
+        // Los índices de categorías y platos son su identidad para todos los botones de la
+        // pantalla. Al cambiar un orden, el editor queda en pausa hasta recargar con los
+        // índices nuevos.
+        function bloquearEditorDePlatos() {
+            document.getElementById('editor-categorias')?.classList.add('opacity-60', 'pointer-events-none');
+        }
+
+        async function guardarOrdenCategorias() {
+            const editor = document.getElementById('editor-categorias');
+            const orden = Array.from(editor.querySelectorAll(':scope > .editor-categoria'))
+                .map(cat => Number(cat.dataset.categoriaEditor));
+            bloquearEditorDePlatos();
+
+            try {
+                const formData = new FormData();
+                orden.forEach(index => formData.append('categorias_order[]', index));
+                formData.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+
+                const response = await fetch(`{{ route('menus.reordenar.categorias', ['comercio' => $comercio->slug, 'menu' => $menu->id ?? '0']) }}`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                });
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || `Error HTTP ${response.status}`);
+                }
+
+                // La categoría que estaba abierta cambió de índice: se anota el nuevo para
+                // que siga abierta después de recargar.
+                try {
+                    const clave = 'servime_editor_categoria_{{ $menu?->id }}';
+                    const abierta = localStorage.getItem(clave);
+                    const lugar = abierta === null ? -1 : orden.indexOf(Number(abierta));
+                    if (lugar !== -1) {
+                        localStorage.setItem(clave, [...orden].sort((a, b) => a - b)[lugar]);
+                    }
+                } catch (e) {}
+
+                location.reload();
+            } catch (error) {
+                console.error('Error al reordenar categorías:', error);
+                showError('No se pudo mover la categoría: ' + (error.message || 'Error desconocido'));
+                setTimeout(() => location.reload(), 2500);
+            }
         }
 
         // Función para reordenar platos
         async function reordenarPlatos(categoriaIndex, nuevoOrden) {
+            bloquearEditorDePlatos();
+
             try {
                 const menuId = {{ $menu->id ?? 'null' }};
                 if (!menuId) {
@@ -4971,20 +5075,13 @@
                     throw new Error(data.error || `Error HTTP ${response.status}`);
                 }
 
-                // Actualizar data-plato-index de cada item según el nuevo orden
-                const container = document.getElementById(`platos-container-${categoriaIndex}`);
-                if (container) {
-                    const items = container.querySelectorAll('.plato-item');
-                    items.forEach((item, index) => {
-                        item.dataset.platoIndex = nuevoOrden[index];
-                    });
-                }
-
-                // Mostrar feedback visual
-                showSuccessMessage('Platos reordenados exitosamente');
+                // Recargar y no renumerar a mano: el índice está en los ids y en los onclick
+                // de cada plato.
+                location.reload();
             } catch (error) {
                 console.error('Error al reordenar platos:', error);
                 showError('Error al reordenar los platos: ' + (error.message || 'Error desconocido'));
+                setTimeout(() => location.reload(), 2500);
             }
         }
 

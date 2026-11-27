@@ -231,7 +231,7 @@
                                                             <div class="flex items-start justify-between gap-2">
                                                                 <h5 class="font-semibold text-text-primary text-sm leading-tight capitalize">{{ $nombrePlato }}</h5>
                                                                 @if(!empty($plato['precio']))
-                                                                    <span class="text-accent-blue font-bold text-sm flex-shrink-0">${{ preg_replace('/[^0-9]/', '', $plato['precio']) }}</span>
+                                                                    <span class="text-accent-blue font-bold text-sm flex-shrink-0">${{ \App\Support\Precio::paraEditar($plato['precio']) }}</span>
                                                                 @endif
                                                             </div>
                                                         </div>
