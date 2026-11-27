@@ -1154,6 +1154,10 @@
 
                 </div>
                 @endif
+
+                <div class="mt-10 pt-8" style="border-top:1px solid var(--dark-line); color:var(--dark-muted);">
+                    <x-desarrollado-por claro class="items-center sm:items-start" />
+                </div>
             </div>
         </footer>
 

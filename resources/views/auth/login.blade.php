@@ -294,6 +294,7 @@
             <p style="color:var(--sage); font-size:.78rem;">
                 © {{ date('Y') }} ServiME. Todos los derechos reservados.
             </p>
+            <x-desarrollado-por class="items-center" style="margin-top:1rem; color:var(--muted);" />
         </div>
     </main>
 
