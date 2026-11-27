@@ -35,4 +35,25 @@ class LandingChatContactTest extends TestCase
                 && str_contains($system, 'NUNCA inventes');
         });
     }
+
+    public function test_el_prompt_del_landing_sabe_quien_desarrolla_servime(): void
+    {
+        config(['services.openai.api_key' => 'test-key']);
+
+        Http::fake(['*' => Http::response([
+            'choices' => [['message' => ['content' => 'The Faro Factory.']]],
+        ], 200)]);
+
+        $this->postJson('/api/landing-chat', [
+            'message' => '¿Qué es The Faro Factory?',
+            'session_id' => 'sess-landing-2',
+        ])->assertOk();
+
+        Http::assertSent(function ($request) {
+            $system = collect($request->data()['messages'])->firstWhere('role', 'system')['content'] ?? '';
+
+            return str_contains($system, 'ServiME es un producto de **The Faro Factory**')
+                && str_contains($system, 'https://thefarofactory.com.ar');
+        });
+    }
 }
