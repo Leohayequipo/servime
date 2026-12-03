@@ -19,8 +19,9 @@
 
     <script>
         function showContactAdmin() {
-            const email = '{{ env("SUPPORT_EMAIL", "info.servime@gmail.com") }}';
-            const whatsapp = '{{ env("SUPPORT_WHATSAPP", "5492257526706") }}';
+            // De config y no con env(): con la config cacheada (producción) env() da null.
+            const email = '{{ config('services.support.email') }}';
+            const whatsapp = '{{ config('services.support.whatsapp') }}';
             
             // Los colores van por tokens, como en el resto de los modales. Antes estaban
             // escritos a mano y eran de la etapa oscura: el cuerpo en #e5e7eb daba 1,24:1

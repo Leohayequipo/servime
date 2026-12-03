@@ -40,6 +40,19 @@ return [
         'whatsapp' => env('SUPPORT_WHATSAPP_E164', ''),
     ],
 
+    /*
+     * Contacto comercial que se muestra en la landing y da su chat de ventas: el de The
+     * Faro Factory. Es aparte de `support` (el soporte del panel y los mails) a propósito.
+     * Sin valores por defecto: el repo es público y los datos reales van solo en el .env.
+     * Si faltan, la landing esconde el botón que corresponde y el chat no los ofrece.
+     * WhatsApp con el 9: un celular argentino sin él no siempre abre el chat en wa.me.
+     */
+    'contacto' => [
+        'email' => env('CONTACTO_EMAIL', ''),
+        'whatsapp' => env('CONTACTO_WHATSAPP_E164', ''),
+        'telefono' => env('CONTACTO_TELEFONO', ''),
+    ],
+
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-4o'), // gpt-4o para mejor precisión en OCR

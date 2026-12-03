@@ -108,8 +108,9 @@ PROMPT;
             return response()->json(['error' => 'Servicio no disponible'], 503);
         }
 
-        $email = config('services.support.email');
-        $whatsapp = config('services.support.whatsapp');
+        $email = config('services.contacto.email');
+        $whatsapp = config('services.contacto.whatsapp');
+        $telefono = config('services.contacto.telefono');
 
         $contacto = "\n\n## Datos de contacto reales (los ÚNICOS válidos)\n";
         if (! empty($email)) {
@@ -118,6 +119,10 @@ PROMPT;
         if (! empty($whatsapp)) {
             $contacto .= "- WhatsApp: https://wa.me/{$whatsapp}\n";
         }
+        if (! empty($telefono)) {
+            $contacto .= "- Teléfono (también es el WhatsApp): {$telefono}\n";
+        }
+        $contacto .= "Cuando ofrezcas el contacto humano, dá el WhatsApp y el email escritos completos, no solo \"los botones de abajo\".\n";
         $contacto .= "- Sitio de The Faro Factory: https://thefarofactory.com.ar\n";
         $contacto .= 'IMPORTANTE: estos son los ÚNICOS datos de contacto. NUNCA inventes otro email, teléfono o dominio. Si un dato no figura acá, no lo des e invitá a escribir al email.';
 
